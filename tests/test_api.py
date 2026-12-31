@@ -110,10 +110,21 @@ def test_settings_status_and_config(client):
     assert client.patch("/api/settings", json={"max_trades_per_day": 4}).json()["max_trades_per_day"] == 4
     assert client.patch("/api/settings", json={"display_timezone": "Mars/Base"}).status_code == 422
     assert client.patch("/api/settings", json={"bogus": 1}).status_code == 422
+    assert client.patch("/api/settings", json={"data_source": "metaapi"}).status_code == 422
+    configured = client.patch(
+        "/api/settings",
+        json={"metaapi_account_id": "account-123", "metaapi_token": "do-not-return-this"},
+    ).json()
+    assert configured["metaapi_configured"] and "metaapi_token" not in configured
+    assert "metaapi_token" not in client.get("/api/settings").json()
+    assert client.patch("/api/settings", json={"data_source": "metaapi"}).json()["data_source"] == "metaapi"
+    assert client.patch("/api/settings", json={"data_source": "mt5"}).status_code == 200
     status = client.get("/api/status").json()
+    assert status["data_source"] == "mt5"
     assert status["mt5_folder_exists"] and status["accounts"]
     assert "claude mcp add" in client.get("/api/mcp-config").json()["claude_code"]
     assert client.post("/api/sync").json()["status"] == "ok"
+    assert client.get("/api/status").json()["last_sync_source"] == "mt5"
 
 
 def test_every_view_can_be_scoped_to_one_account(client, journal):

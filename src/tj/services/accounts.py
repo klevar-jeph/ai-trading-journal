@@ -1,6 +1,6 @@
-"""Account money: balance, equity, deposits, return, and balance over time.
+"""Broker account money: balance, equity, deposits, return, and balance over time.
 
-Balance history is rebuilt from MT5 deals exactly the way MT5 computes it: every
+Balance history is rebuilt from broker deals exactly the way MT5 computes it: every
 deal's profit + commission + fee + swap, including deposits and withdrawals.
 """
 
@@ -16,8 +16,8 @@ from tj.models import Account, CashFlow, Deal, Trade
 DEPOSIT_TYPES = ("balance",)
 
 
-def _mt5_accounts(session: Session, account_id: int | None = None) -> list[Account]:
-    stmt = select(Account).where(Account.source == "mt5").order_by(Account.id)
+def _broker_accounts(session: Session, account_id: int | None = None) -> list[Account]:
+    stmt = select(Account).where(Account.source.in_(("mt5", "metaapi"))).order_by(Account.id)
     if account_id is not None:
         stmt = stmt.where(Account.id == account_id)
     return list(session.scalars(stmt))
@@ -30,11 +30,11 @@ def _primary_currency(accounts: list[Account]) -> str | None:
 
 
 def account_overview(session: Session, account_id: int | None = None) -> dict[str, Any]:
-    """Per MT5 account and in total (accounts in the main currency only).
+    """Per broker account and in total (accounts in the main currency only).
 
     With `account_id`, only that account is included, so the total is that account's money.
     """
-    accounts = _mt5_accounts(session, account_id)
+    accounts = _broker_accounts(session, account_id)
     items = []
     for a in accounts:
         flows = list(session.scalars(select(CashFlow).where(CashFlow.account_id == a.id)))
@@ -72,9 +72,9 @@ def account_overview(session: Session, account_id: int | None = None) -> dict[st
                 "net_deposits": round(net_deposits, 2),
                 "trading_pnl": round(trading, 2),
                 "return_pct": round(trading / net_deposits, 4) if net_deposits > 0 else None,
-                # True when the journal's own maths lands on MT5's reported balance.
+                # True when the journal's own maths lands on the broker-reported balance.
                 "reconciled": a.balance is not None and abs(computed - a.balance) < 0.01,
-                "as_of": a.ea_seen_at.isoformat() if a.ea_seen_at else None,
+                "as_of": (a.last_sync_at or a.ea_seen_at).isoformat() if (a.last_sync_at or a.ea_seen_at) else None,
             }
         )
 
@@ -96,7 +96,7 @@ def balance_curve(
     session: Session, start: datetime | None, end: datetime | None, account_id: int | None = None
 ) -> list[dict[str, Any]]:
     """Account balance after each deal in [start, end), starting from the balance at `start`."""
-    accounts = _mt5_accounts(session, account_id)
+    accounts = _broker_accounts(session, account_id)
     currency = _primary_currency(accounts)
     ids = [a.id for a in accounts if a.currency == currency]
     if not ids:
@@ -141,15 +141,19 @@ def list_accounts(session: Session) -> dict[str, Any]:
     overview = account_overview(session)
     money = {a["id"]: a for a in overview["accounts"]}
     counts = dict(session.execute(select(Trade.account_id, func.count()).group_by(Trade.account_id)).all())
-    # MT5 accounts before the manual journal; the account the EA reported from last comes first.
+    # Broker accounts before the manual journal; recently synced accounts come first.
     accounts = sorted(
         session.scalars(select(Account)),
-        key=lambda a: (a.source != "mt5", -(a.ea_seen_at.timestamp() if a.ea_seen_at else 0), a.id),
+        key=lambda a: (
+            a.source not in ("mt5", "metaapi"),
+            -((a.last_sync_at or a.ea_seen_at).timestamp() if (a.last_sync_at or a.ea_seen_at) else 0),
+            a.id,
+        ),
     )
     items = []
     for a in accounts:
         trades = counts.get(a.id, 0)
-        if a.source != "mt5" and not trades:
+        if a.source not in ("mt5", "metaapi") and not trades:
             continue
         m = money.get(a.id)
         items.append(

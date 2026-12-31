@@ -1,7 +1,7 @@
 """MCP server: lets Claude log, annotate, query and coach from the journal.
 
-Run with `tj mcp` (stdio). Every tool first syncs new MT5 trades (at most once
-every 30 s), so answers include the latest fills even when the web app is off.
+Run with `tj mcp` (stdio). Every tool first syncs the selected broker source (at
+most once every 30 s), so answers include the latest fills even when the web app is off.
 """
 
 from collections.abc import AsyncIterator
@@ -211,13 +211,13 @@ def annotate_trade(
 
 @mcp.tool()
 def delete_trade(trade_id: int) -> dict[str, Any]:
-    """Delete a manually logged trade (MT5 trades can't be deleted; they come back on sync)."""
+    """Delete a manually logged trade (synced broker trades can't be deleted)."""
     with session_scope() as s:
         t = s.get(Trade, trade_id)
         if t is None:
             return {"error": f"Trade {trade_id} not found"}
         if t.source != "manual":
-            return {"error": "Only manually logged trades can be deleted; MT5 trades mirror your account history."}
+            return {"error": "Only manually logged trades can be deleted; synced trades mirror broker history."}
         s.delete(t)
         return {"deleted": trade_id}
 
@@ -437,7 +437,7 @@ def save_trade_feedback(trade_id: int, feedback: Annotated[str, Field(descriptio
 
 @mcp.tool()
 def sync_mt5(force: Annotated[bool, Field(description="Re-read every file and rebuild all trades")] = False) -> dict[str, Any]:
-    """Pull the latest trades from MT5 right now."""
+    """Pull the latest trades from the selected broker source right now."""
     return watcher.run_sync(force=force).as_dict()
 
 

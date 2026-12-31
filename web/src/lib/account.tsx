@@ -17,13 +17,13 @@ function load(): number | null {
 
 /** Broker name without the legal suffix: "Example Markets Ltd." → "Example Markets". */
 export function brokerName(a: AccountInfo): string {
-  if (a.source !== 'mt5') return a.name
-  return (a.broker ?? 'MT5').replace(/[,.]?\s+(ltd|limited|llc|inc|corp|gmbh|pty)\.?$/i, '').trim()
+  if (a.source === 'manual') return a.name
+  return (a.broker ?? (a.source === 'metaapi' ? 'MetaApi' : 'MT5')).replace(/[,.]?\s+(ltd|limited|llc|inc|corp|gmbh|pty)\.?$/i, '').trim()
 }
 
 /** Short account name for headers and badges: "Example Markets · 5012345". */
 export function accountLabel(a: AccountInfo): string {
-  return a.source === 'mt5' && a.login ? `${brokerName(a)} · ${a.login}` : brokerName(a)
+  return a.source !== 'manual' && a.login ? `${brokerName(a)} · ${a.login}` : brokerName(a)
 }
 
 interface AccountCtx {

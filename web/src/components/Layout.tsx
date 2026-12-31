@@ -39,8 +39,12 @@ function AccountStatus() {
   const { selected, total, accounts } = useAccount()
   const sync = useMutation({ mutationFn: () => api.sync(), onSuccess: () => qc.invalidateQueries() })
   const mt5 = accounts.filter((a) => a.source === 'mt5')
-  // The selected account's own EA heartbeat; overall, the most recent one.
-  const seen = (selected ? [selected.ea_seen_at] : mt5.map((a) => a.ea_seen_at)).filter(Boolean).sort().at(-1) ?? null
+  const metaapi = data?.data_source === 'metaapi'
+  const activeSelection = selected?.source === data?.data_source ? selected : null
+  const synced = data?.accounts.filter((a) => a.source === data.data_source) ?? []
+  const seen = metaapi
+    ? (activeSelection ? data?.accounts.find((a) => a.id === activeSelection.id)?.last_sync_at : synced.map((a) => a.last_sync_at).filter(Boolean).sort().at(-1)) ?? null
+    : (activeSelection ? [activeSelection.ea_seen_at] : mt5.map((a) => a.ea_seen_at)).filter(Boolean).sort().at(-1) ?? null
   const live = seen !== null && Date.now() - new Date(seen).getTime() < 3 * 60_000
   // Balance of the selected account, or of all accounts together (in the main currency).
   const shown = selected
@@ -54,7 +58,13 @@ function AccountStatus() {
     ? 'Checking…'
     : selected?.source === 'manual'
       ? 'Manual journal'
-      : !data.mt5_folder_exists
+      : metaapi
+        ? data.last_sync_source === 'metaapi' && data.last_sync?.status === 'error'
+          ? 'MetaApi sync failed'
+          : seen
+            ? 'MetaApi synced'
+            : 'Waiting for MetaApi'
+        : !data.mt5_folder_exists
         ? 'MT5 not connected'
         : live
           ? 'MT5 live'
@@ -79,7 +89,7 @@ function AccountStatus() {
         <span className="font-medium text-ink">{label}</span>
         {data?.demo && <span className="ml-auto rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent">DEMO</span>}
       </div>
-      <div className="mt-1 text-muted">EA seen {ago(seen)}</div>
+      <div className="mt-1 text-muted">{metaapi ? 'MetaApi synced' : 'EA seen'} {ago(seen)}</div>
       <button
         onClick={() => sync.mutate()}
         disabled={sync.isPending}

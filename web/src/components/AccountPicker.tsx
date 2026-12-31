@@ -45,7 +45,7 @@ function AccountLines({ a }: { a: AccountInfo }) {
       </span>
       <span className="flex items-center gap-1.5">
         <span className="truncate text-[11px] text-muted">
-          {a.source === 'mt5' ? `${a.login} · ${a.server ?? 'MT5'}` : `${a.trades} logged trades`}
+          {a.source !== 'manual' ? `${a.login} · ${a.server ?? (a.source === 'metaapi' ? 'MetaApi' : 'MT5')}` : `${a.trades} logged trades`}
         </span>
         <ModeBadge mode={a.trade_mode} />
       </span>
@@ -78,7 +78,7 @@ export function AccountPicker() {
     setAccountId(id)
     setOpen(false)
   }
-  const Icon = !selected ? Layers : selected.source === 'mt5' ? Server : NotebookPen
+  const Icon = !selected ? Layers : selected.source !== 'manual' ? Server : NotebookPen
 
   return (
     <div ref={ref} className="relative mx-3 mb-3 md:mb-4">
@@ -99,7 +99,11 @@ export function AccountPicker() {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-ink">{selected ? brokerName(selected) : 'All accounts'}</span>
           <span className="block truncate text-[11px] text-muted">
-            {selected ? (selected.source === 'mt5' ? `${selected.login} · ${selected.server ?? 'MT5'}` : 'Manual journal') : `${accounts.length} accounts combined`}
+            {selected
+              ? selected.source !== 'manual'
+                ? `${selected.login} · ${selected.server ?? (selected.source === 'metaapi' ? 'MetaApi' : 'MT5')}`
+                : 'Manual journal'
+              : `${accounts.length} accounts combined`}
           </span>
         </span>
         <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-muted" />
@@ -126,7 +130,7 @@ export function AccountPicker() {
           {accounts.map((a) => (
             <Option key={a.id} selected={accountId === a.id} onSelect={() => pick(a.id)}>
               <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface-3 text-ink-2">
-                {a.source === 'mt5' ? <Server size={14} aria-hidden /> : <NotebookPen size={14} aria-hidden />}
+                {a.source !== 'manual' ? <Server size={14} aria-hidden /> : <NotebookPen size={14} aria-hidden />}
               </span>
               <AccountLines a={a} />
             </Option>

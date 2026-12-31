@@ -1,5 +1,6 @@
 """User-editable settings stored in the `settings` table, with defaults."""
 
+from datetime import date
 from typing import Any
 
 import tzlocal
@@ -25,6 +26,10 @@ DEFAULT_SESSIONS = [
 ]
 
 DEFAULTS: dict[str, Any] = {
+    "data_source": "mt5",
+    "metaapi_account_id": "",
+    "metaapi_token": None,
+    "metaapi_history_start": "2020-01-01",
     "display_timezone": _local_timezone(),
     "sessions": DEFAULT_SESSIONS,
     # Minutes after a losing close within which a new trade counts as a revenge trade.
@@ -48,10 +53,26 @@ def get_all_settings(session: Session) -> dict[str, Any]:
     values = dict(DEFAULTS)
     for row in session.query(Setting).all():
         values[row.key] = row.value
+    values.pop("metaapi_token", None)
+    values["metaapi_configured"] = bool(get_setting(session, "metaapi_token"))
     return values
 
 
 def update_settings(session: Session, changes: dict[str, Any]) -> dict[str, Any]:
+    changes = {key: value for key, value in changes.items() if key != "metaapi_configured"}
+    if "data_source" in changes:
+        if changes["data_source"] not in {"mt5", "metaapi"}:
+            raise ValueError("data_source must be 'mt5' or 'metaapi'")
+    effective_source = changes.get("data_source", get_setting(session, "data_source"))
+    effective_token = changes.get("metaapi_token", get_setting(session, "metaapi_token"))
+    effective_account_id = changes.get("metaapi_account_id", get_setting(session, "metaapi_account_id"))
+    if effective_source == "metaapi" and not (effective_token and effective_account_id):
+        raise ValueError("Configure a MetaApi token and account ID before selecting MetaApi")
+    if "metaapi_history_start" in changes:
+        try:
+            date.fromisoformat(changes["metaapi_history_start"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("metaapi_history_start must be an ISO date (YYYY-MM-DD)") from exc
     for key, value in changes.items():
         if key not in DEFAULTS:
             raise ValueError(f"Unknown setting: {key}")

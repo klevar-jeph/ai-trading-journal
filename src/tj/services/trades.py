@@ -289,7 +289,7 @@ def log_manual_trade(
 
     dupe = session.scalar(
         select(Trade).where(
-            Trade.source == "mt5",
+            Trade.source.in_(("mt5", "metaapi")),
             Trade.instrument == instrument,
             Trade.direction == side,
             Trade.open_time.between(opened - timedelta(minutes=10), opened + timedelta(minutes=10)),
@@ -297,7 +297,7 @@ def log_manual_trade(
     )
     if dupe is not None:
         warnings.append(
-            f"MT5 trade #{dupe.id} looks like the same trade ({dupe.instrument} {dupe.direction} opened "
+            f"Broker trade #{dupe.id} looks like the same trade ({dupe.instrument} {dupe.direction} opened "
             f"{_iso(dupe.open_time, tz)}). If so, delete this one and annotate #{dupe.id} instead."
         )
 

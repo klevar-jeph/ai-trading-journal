@@ -8,24 +8,31 @@ from watchfiles import awatch
 
 from tj.config import discover_mt5_dir, get_settings
 from tj.db import session_scope
+from tj.ingest.metaapi import sync_metaapi
 from tj.ingest.mt5_files import SyncResult, sync_mt5
+from tj.services.settings import get_setting
 
 log = logging.getLogger(__name__)
 
 last_result: SyncResult | None = None
+last_sync_source: str | None = None
 _last_sync_monotonic = 0.0
 
 
 def run_sync(force: bool = False) -> SyncResult:
-    global last_result, _last_sync_monotonic
+    global last_result, last_sync_source, _last_sync_monotonic
+    source = "mt5"
     try:
         with session_scope() as session:
-            result = sync_mt5(session, force=force)
+            source = get_setting(session, "data_source")
+            result = sync_metaapi(session, force=force) if source == "metaapi" else sync_mt5(session, force=force)
     except Exception as exc:  # keep the server alive; surface the error in the status
-        log.exception("MT5 sync failed")
-        result = SyncResult(status="error", folder=str(discover_mt5_dir()), message=str(exc))
+        log.exception("%s sync failed", source)
+        folder = discover_mt5_dir() if source == "mt5" else None
+        result = SyncResult(status="error", folder=str(folder) if folder else None, message=str(exc))
     _last_sync_monotonic = time.monotonic()
     last_result = result
+    last_sync_source = source
     for acc in result.accounts:
         if acc.new_deals or acc.trades_rebuilt:
             log.info("MT5 %s: %d new deals, %d trades updated", acc.login, acc.new_deals, acc.trades_rebuilt)

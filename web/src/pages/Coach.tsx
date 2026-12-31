@@ -27,7 +27,7 @@ function HowTo() {
           <CopyBlock
             text={
               selected
-                ? `Do my weekly trading review for ${selected.source === 'mt5' ? `my ${brokerName(selected)} account ${ref}` : `my manual journal (account ${ref})`} only, and save it to my journal for that account.`
+                ? `Do my weekly trading review for ${selected.source !== 'manual' ? `my ${brokerName(selected)} account ${ref}` : `my manual journal (account ${ref})`} only, and save it to my journal for that account.`
                 : 'Do my weekly trading review and save it to my journal.'
             }
           />
