@@ -15,7 +15,7 @@ export interface Journal {
 export interface Trade {
   id: number
   account_id: number
-  source: 'mt5' | 'manual'
+  source: 'mt5' | 'metaapi' | 'manual'
   symbol: string
   instrument: string
   direction: Direction
@@ -189,7 +189,7 @@ export interface AccountOverview {
 /** An account the journal can be filtered by (GET /api/accounts). */
 export interface AccountInfo {
   id: number
-  source: 'mt5' | 'manual'
+  source: 'mt5' | 'metaapi' | 'manual'
   name: string
   broker: string | null
   login: string | null
@@ -361,6 +361,8 @@ export interface SyncResult {
 export interface Status {
   mt5_folder: string | null
   mt5_folder_exists: boolean
+  data_source: 'mt5' | 'metaapi'
+  last_sync_source: 'mt5' | 'metaapi' | null
   accounts: Account[]
   last_sync: SyncResult | null
   demo: boolean
@@ -373,6 +375,11 @@ export interface SessionDef {
 }
 
 export interface Settings {
+  data_source: 'mt5' | 'metaapi'
+  metaapi_account_id: string
+  metaapi_history_start: string
+  metaapi_configured: boolean
+  metaapi_token?: string | null
   display_timezone: string
   sessions: SessionDef[]
   revenge_minutes: number

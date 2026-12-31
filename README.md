@@ -160,6 +160,8 @@ uv run tj serve --demo
 
 ### 1. Connect MetaTrader 5
 
+The local EA is the default data source, but it is optional. In **Settings → Data connection**, you can instead select **MetaApi**, save your MetaApi API token and account ID, and choose the date to import history from. The journal syncs only the selected source; switching sources does not remove previously imported trades. MetaApi accounts must already be deployed and connected in MetaApi.
+
 ```bash
 uv run tj install-ea
 ```

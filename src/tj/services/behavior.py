@@ -107,7 +107,7 @@ def detect(rows: list[TradeRow], settings: dict[str, Any], tz: ZoneInfo) -> list
         )
 
     # Never protected by a stop at all.
-    no_sl = [r for r in rows if r.source == "mt5" and r.risk_sl is None and r.final_sl is None]
+    no_sl = [r for r in rows if r.source in ("mt5", "metaapi") and r.risk_sl is None and r.final_sl is None]
     if no_sl:
         cost = _cost(no_sl)
         flags.append(
@@ -126,7 +126,7 @@ def detect(rows: list[TradeRow], settings: dict[str, Any], tz: ZoneInfo) -> list
     late = [
         r
         for r in rows
-        if r.source == "mt5" and r.sl_source != "entry" and (r.sl_source is not None or r.final_sl is not None)
+        if r.source in ("mt5", "metaapi") and r.sl_source != "entry" and (r.sl_source is not None or r.final_sl is not None)
     ]
     if late:
         cost = _cost(late)

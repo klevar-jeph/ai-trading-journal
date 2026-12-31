@@ -213,20 +213,24 @@ def _sync_account(session: Session, folder: Path, data: dict[str, Any], reader: 
     return status
 
 
-def _upsert_account(session: Session, data: dict[str, Any]) -> Account:
+def _upsert_account(session: Session, data: dict[str, Any], source: str = "mt5") -> Account:
     login, server = str(data["login"]), data.get("server")
     account = session.scalar(
-        select(Account).where(Account.source == "mt5", Account.login == login, Account.server == server)
+        select(Account).where(Account.source == source, Account.login == login, Account.server == server)
     )
     if account is None:
-        account = Account(source="mt5", login=login, server=server, name=f"{login}")
+        account = Account(source=source, login=login, server=server, name=f"{login}")
         session.add(account)
     account.broker = data.get("company")
-    account.name = f"{data.get('company') or 'MT5'} · {login}"
+    provider = "MetaApi" if source == "metaapi" else "MT5"
+    account.name = f"{data.get('company') or provider} · {login}"
     account.currency = data.get("currency") or "USD"
     account.leverage = data.get("leverage")
     account.utc_offset_sec = int(data.get("server_utc_offset") or 0)
-    account.margin_mode = data.get("margin_mode")
+    margin_mode = data.get("margin_mode")
+    if source == "metaapi" and margin_mode:
+        margin_mode = str(margin_mode).removeprefix("ACCOUNT_MARGIN_MODE_RETAIL_").lower()
+    account.margin_mode = margin_mode
     account.trade_mode = _enum(data.get("trade_mode"), "ACCOUNT_TRADE_MODE_") or None
     account.balance = _num(data.get("balance"))
     account.equity = _num(data.get("equity"))
@@ -359,6 +363,7 @@ def rebuild_positions(
     account: Account,
     position_ids: set[int],
     open_infos: dict[int, OpenPositionInfo] | None = None,
+    source: str = "mt5",
 ) -> int:
     """Recompute the trades of the given positions from their deals. Returns trades written."""
     if not position_ids:
@@ -416,8 +421,9 @@ def rebuild_positions(
                 fields["session"] = session_for_hour(fields["open_time"].hour, sessions_cfg)
                 trade = existing.get((pid, idx))
                 if trade is None:
-                    trade = Trade(account_id=account.id, source="mt5", position_id=pid, leg=idx)
+                    trade = Trade(account_id=account.id, source=source, position_id=pid, leg=idx)
                     session.add(trade)
+                trade.source = source
                 trade.symbol = symbol or "?"
                 trade.instrument = canonical_symbol(trade.symbol)
                 for key, value in fields.items():

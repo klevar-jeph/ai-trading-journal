@@ -167,7 +167,7 @@ function LogTradeModal({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Modal open={open} onClose={onClose} title="Log a trade manually">
       <p className="mb-4 text-sm text-muted">
-        For trades MT5 doesn't know about. MT5 trades sync automatically — add notes to them from the trade page instead.
+        For trades your connected broker source doesn't know about. Synced trades appear automatically — add notes to them from the trade page instead.
       </p>
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

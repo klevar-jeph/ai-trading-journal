@@ -52,7 +52,7 @@ class Account(Base):
     __table_args__ = (UniqueConstraint("source", "login", "server"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    source: Mapped[str] = mapped_column(String(16))  # mt5 | manual
+    source: Mapped[str] = mapped_column(String(16))  # mt5 | metaapi | manual
     login: Mapped[str | None] = mapped_column(String(32))
     server: Mapped[str | None] = mapped_column(String(128))
     broker: Mapped[str | None] = mapped_column(String(128))
@@ -147,7 +147,7 @@ class Trade(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
-    source: Mapped[str] = mapped_column(String(16))  # mt5 | manual
+    source: Mapped[str] = mapped_column(String(16))  # mt5 | metaapi | manual
     position_id: Mapped[int | None]
     leg: Mapped[int] = mapped_column(default=0)  # >0 after a netting-account reversal
     symbol: Mapped[str] = mapped_column(String(64))

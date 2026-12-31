@@ -64,7 +64,7 @@ function TradeView({ trade: t }: { trade: TradeDetail }) {
             </Link>
             <SideBadge direction={t.direction} />
             {t.status === 'open' && <Badge tone="warn">Open</Badge>}
-            <Badge>{t.source === 'mt5' ? 'MT5' : 'Manual'}</Badge>
+            <Badge>{t.source === 'metaapi' ? 'MetaApi' : t.source === 'mt5' ? 'MT5' : 'Manual'}</Badge>
           </span>
         }
         sub={`${dt(t.open_time)} → ${t.close_time ? dt(t.close_time) : 'still open'} · ${t.account.name}`}

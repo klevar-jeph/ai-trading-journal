@@ -12,7 +12,7 @@ from tj.config import PROJECT_ROOT, claude_desktop_config_path, discover_mt5_dir
 from tj.ingest import watcher
 from tj.models import Account
 from tj.services.accounts import list_accounts
-from tj.services.settings import get_all_settings, update_settings
+from tj.services.settings import get_all_settings, get_setting, update_settings
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -48,6 +48,8 @@ def status(session: DB) -> dict[str, Any]:
         "mt5_folder_exists": bool(folder and folder.is_dir()),
         "accounts": accounts,
         "last_sync": last.as_dict() if last else None,
+        "last_sync_source": watcher.last_sync_source,
+        "data_source": get_setting(session, "data_source"),
         "demo": get_settings().data_dir.name == "demo-data",
     }
 
@@ -73,6 +75,11 @@ def patch_settings(session: DB, changes: dict[str, Any]) -> dict[str, Any]:
     tz = changes.get("display_timezone")
     if tz is not None and tz not in available_timezones():
         raise HTTPException(422, f"Unknown timezone {tz}")
+    token = changes.get("metaapi_token")
+    if isinstance(token, str) and not token.strip():
+        changes.pop("metaapi_token")
+    elif isinstance(token, str):
+        changes["metaapi_token"] = token.strip()
     try:
         return update_settings(session, changes)
     except ValueError as exc:

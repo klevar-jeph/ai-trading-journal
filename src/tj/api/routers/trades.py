@@ -106,7 +106,7 @@ def create_trade(session: DB, body: ManualTrade) -> dict[str, Any]:
 def delete_trade(session: DB, trade_id: int) -> dict[str, Any]:
     t = _get(session, trade_id)
     if t.source != "manual":
-        raise HTTPException(400, "MT5 trades mirror your account history and can't be deleted.")
+        raise HTTPException(400, "Synced trades mirror your account history and can't be deleted.")
     for shot in list(t.screenshots):
         journal.delete_screenshot(session, shot)
     session.delete(t)

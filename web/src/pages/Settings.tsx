@@ -11,20 +11,20 @@ function Mt5Card() {
   const { data } = useQuery({ queryKey: ['status'], queryFn: api.status, refetchInterval: 10_000 })
   const sync = useMutation({ mutationFn: (force: boolean) => api.sync(force), onSuccess: () => qc.invalidateQueries() })
   if (!data) return <Spinner />
-  const mt5 = data.accounts.filter((a) => a.source === 'mt5')
+  const activeAccounts = data.accounts.filter((a) => a.source === data.data_source)
   return (
-    <Card title="MetaTrader 5 connection">
+    <Card title={data.data_source === 'metaapi' ? 'MetaApi connection' : 'MetaTrader 5 connection'}>
       <div className="space-y-4 text-sm">
-        <div>
+        {data.data_source === 'mt5' && <div>
           <div className="text-xs text-muted">Export folder</div>
           <div className="mt-0.5 flex items-center gap-2 break-all text-ink-2">
             {data.mt5_folder ?? 'MT5 for Mac not found'}
             {data.mt5_folder && <Badge tone={data.mt5_folder_exists ? 'pos' : 'warn'}>{data.mt5_folder_exists ? 'found' : 'not created yet'}</Badge>}
           </div>
-        </div>
-        {mt5.length > 0 ? (
+        </div>}
+        {activeAccounts.length > 0 ? (
           <ul className="divide-y divide-border rounded-lg border border-border">
-            {mt5.map((a) => (
+            {activeAccounts.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <div>
                   <div className="font-medium">{a.name}</div>
@@ -36,13 +36,15 @@ function Mt5Card() {
                   <div className="num text-sm text-ink">
                     {money(a.balance, { sign: false })} {a.currency}
                   </div>
-                  EA seen {ago(a.ea_seen_at)} · synced {ago(a.last_sync_at)}
+                  {data.data_source === 'mt5' && <>EA seen {ago(a.ea_seen_at)} · </>}synced {ago(a.last_sync_at)}
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-warn">No MT5 account has reported yet.</div>
+          <div className="rounded-lg border border-warn/40 bg-warn/10 p-3 text-warn">
+            {data.data_source === 'mt5' ? 'No MT5 account has reported yet.' : 'No MetaApi account has synced yet.'}
+          </div>
         )}
         {data.last_sync?.message && <p className="text-xs text-muted">{data.last_sync.message}</p>}
         <div className="flex gap-2">
@@ -53,7 +55,7 @@ function Mt5Card() {
             Full rebuild
           </Button>
         </div>
-        <details className="text-ink-2">
+        {data.data_source === 'mt5' && <details className="text-ink-2">
           <summary className="cursor-pointer text-sm text-accent">Set up the EA</summary>
           <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm">
             <li>
@@ -63,7 +65,97 @@ function Mt5Card() {
             <li>Drag it onto any one chart and press OK. It only reads history and never trades, so Algo Trading can stay off.</li>
             <li>Keep that chart open. New fills arrive here within seconds; your full history is imported on first run.</li>
           </ol>
-        </details>
+        </details>}
+      </div>
+    </Card>
+  )
+}
+
+function MetaApiCard({ settings }: { settings: Settings }) {
+  const qc = useQueryClient()
+  const [accountId, setAccountId] = useState(settings.metaapi_account_id)
+  const [historyStart, setHistoryStart] = useState(settings.metaapi_history_start)
+  const [token, setToken] = useState('')
+  const saveConfig = useMutation({
+    mutationFn: () =>
+      api.patchSettings({
+        metaapi_account_id: accountId.trim(),
+        metaapi_history_start: historyStart,
+        ...(token.trim() ? { metaapi_token: token.trim() } : {}),
+      }),
+    onSuccess: (data) => {
+      qc.setQueryData(['settings'], data)
+      setAccountId(accountId.trim())
+      setHistoryStart(historyStart)
+      setToken('')
+    },
+  })
+  const clearConfig = useMutation({
+    mutationFn: () => api.patchSettings({ data_source: 'mt5', metaapi_account_id: '', metaapi_token: null }),
+    onSuccess: (data) => {
+      qc.setQueryData(['settings'], data)
+      setAccountId('')
+      setToken('')
+    },
+  })
+  const setSource = useMutation({
+    mutationFn: (data_source: Settings['data_source']) => api.patchSettings({ data_source }),
+    onSuccess: (data) => {
+      qc.setQueryData(['settings'], data)
+      qc.invalidateQueries({ queryKey: ['status'] })
+    },
+  })
+  return (
+    <Card title="Data connection">
+      <div className="space-y-4">
+        <Field label="Active data source" hint="Only the selected provider is synced. Your imported trades remain in the journal if you switch.">
+          <select
+            className={inputCls}
+            value={settings.data_source}
+            onChange={(e) => setSource.mutate(e.target.value as Settings['data_source'])}
+            disabled={setSource.isPending}
+          >
+            <option value="mt5">MetaTrader 5 EA (local files)</option>
+            <option value="metaapi" disabled={!settings.metaapi_configured}>MetaApi</option>
+          </select>
+        </Field>
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <p className="text-sm text-ink-2">Connect an already-deployed MetaApi account. Create an API token in MetaApi, then copy the account ID from your MetaApi dashboard.</p>
+          <Field label="MetaApi account ID">
+            <input className={inputCls} value={accountId} onChange={(e) => setAccountId(e.target.value)} />
+          </Field>
+          <Field label="MetaApi API token" hint={settings.metaapi_configured ? 'A token is saved. Enter another token only to replace it.' : 'The token is stored locally and never returned by the Settings API.'}>
+            <input
+              type="password"
+              autoComplete="new-password"
+              className={inputCls}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder={settings.metaapi_configured ? 'Saved' : 'Paste API token'}
+            />
+          </Field>
+          <Field label="Import history from" hint="The date used on the first sync; later syncs fetch only recent changes.">
+            <input type="date" className={inputCls} value={historyStart} onChange={(e) => setHistoryStart(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              onClick={() => saveConfig.mutate()}
+              disabled={saveConfig.isPending || !accountId.trim() || (!settings.metaapi_configured && !token.trim())}
+            >
+              Save MetaApi settings
+            </Button>
+            {settings.metaapi_configured && (
+              <Button variant="ghost" onClick={() => clearConfig.mutate()} disabled={clearConfig.isPending}>
+                Remove saved credentials
+              </Button>
+            )}
+          </div>
+          {saveConfig.error && <ErrorBox error={saveConfig.error} />}
+          {clearConfig.error && <ErrorBox error={clearConfig.error} />}
+          {setSource.error && <ErrorBox error={setSource.error} />}
+          {saveConfig.isSuccess && <p className="text-xs text-pos">MetaApi settings saved.</p>}
+        </div>
       </div>
     </Card>
   )
@@ -226,6 +318,7 @@ export function SettingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Mt5Card />
+          {settings && <MetaApiCard settings={settings} />}
           <ClaudeCard />
         </div>
         <div className="space-y-4">
